@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ডক স্ক্যান পরীক্ষা</title>
+<meta name="claude:search" content="A Bengali test page for a document scanner. A person takes or picks a photo of a paper and sees it cut out, straightened and turned white, beside the original, in colour or black and white. Plain white page with one large red photo button. Similar to CamScanner.">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e0e0e);--ink:light-dark(#111,#f2f2f2);--soft:light-dark(#5a5a5a,#a8a8a8);--red:#d3002a;--mat:light-dark(#e9e9e9,#242424)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 "Noto Sans Bengali","Hind Siliguri",system-ui,sans-serif}
+main{max-width:1100px;margin:auto;padding:24px 16px 48px}
+h1{font-size:32px;line-height:1.2;margin:0 0 6px}
+p{margin:0 0 18px;color:var(--soft);max-width:60ch}
+.bar{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-bottom:18px}
+.pick{flex:1 1 260px;display:grid;place-items:center;min-height:64px;background:var(--red);color:#fff;font-size:20px;font-weight:700;cursor:pointer}
+.pick:focus-within{outline:3px solid var(--ink);outline-offset:3px}
+.pick input{position:absolute;opacity:0;width:1px;height:1px}
+fieldset{border:0;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:4px 18px}
+fieldset label{display:flex;gap:8px;align-items:center;min-height:44px;cursor:pointer}
+fieldset input{width:20px;height:20px;accent-color:var(--red)}
+#state{min-height:27px;margin-bottom:12px;color:var(--ink)}
+.pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:20px}
+figure{margin:0}
+figcaption{font-weight:700;margin-bottom:6px}
+.mat{background:var(--mat);padding:12px;min-height:220px;display:grid;place-items:center;color:var(--soft)}
+.mat img{display:block;max-width:100%;max-height:80vh}
+</style>
+</head>
+<body>
+<main>
+  <h1>ডক স্ক্যান পরীক্ষা</h1>
+  <p>কাগজের চারটা কোণ যেন ছবিতে থাকে। ছবি আপনার মোবাইলেই পরিষ্কার হয়, কোথাও পাঠানো হয় না।</p>
+  <div class="bar">
+    <label class="pick">ছবি তুলুন বা বাছুন<input id="photo" type="file" accept="image/*"></label>
+    <fieldset>
+      <label><input type="radio" name="mode" id="color" value="color" checked> রঙিন (সিল ও সই রঙিন থাকে)</label>
+      <label><input type="radio" name="mode" id="bw" value="bw"> সাদা-কালো</label>
+    </fieldset>
+  </div>
+  <div id="state" role="status"></div>
+  <div class="pair">
+    <figure><figcaption>পরিষ্কার</figcaption><div class="mat" id="after">এখানে স্ক্যান করা কাগজ দেখাবে</div></figure>
+    <figure><figcaption>আসল ছবি</figcaption><div class="mat" id="before">এখানে আপনার তোলা ছবি দেখাবে</div></figure>
+  </div>
+</main>
+<script src="docscan.js"></script>
+<script>
+{
+  const $ = (id) => document.getElementById(id);
+  let file = null;
+  let run = 0;
+
+  const show = (id, blob, alt) => {
+    const img = new Image();
+    img.alt = alt;
+    img.src = URL.createObjectURL(blob);
+    img.onload = () => URL.revokeObjectURL(img.src);
+    $(id).replaceChildren(img);
+  };
+
+  async function scan() {
+    if (!file) return;
+    const mine = ++run;
+    $('state').textContent = 'পরিষ্কার করা হচ্ছে…';
+    await new Promise((done) => setTimeout(done, 30)); // lets the line above appear first
+    try {
+      const mode = document.querySelector('[name=mode]:checked').value;
+      const clean = await DocScan.clean(file, { mode });
+      if (mine !== run) return;
+      show('after', clean, 'পরিষ্কার করা কাগজ');
+      $('state').textContent = 'হয়ে গেছে। ফাইলের সাইজ ' + Math.round(clean.size / 1024).toLocaleString('bn-BD') + ' KB';
+    } catch (error) {
+      if (mine !== run) return;
+      console.error(error);
+      $('after').textContent = 'এখানে স্ক্যান করা কাগজ দেখাবে';
+      $('state').textContent = 'এই ছবিটা খোলা গেল না। JPG ছবি দিয়ে আবার চেষ্টা করুন।';
+    }
+  }
+
+  $('photo').addEventListener('change', (event) => {
+    if (!event.target.files[0]) return;
+    file = event.target.files[0];
+    event.target.value = ''; // the same photo can be chosen again
+    show('before', file, 'আসল ছবি');
+    scan();
+  });
+  for (const id of ['color', 'bw']) $(id).addEventListener('change', scan);
+}
+</script>
+</body>
+</html>
