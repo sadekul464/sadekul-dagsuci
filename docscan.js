@@ -28,7 +28,7 @@
 
   // Curve applied to (pixel / paper): at or below `black` prints black, at or above `white` prints white.
   const CURVES = {
-    color: { black: 0.12, white: 0.86, gamma: 1.15 },
+    color: { black: 0.13, white: 0.9, gamma: 1.3 },
     bw: { black: 0.25, white: 0.8, gamma: 1.3 },
   };
 
