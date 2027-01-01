@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48"><link rel="icon" type="image/png" sizes="192x192" href="logo-192.png"><link rel="apple-touch-icon" href="logo-512.png">
+<title>লেন্স</title>
+<!--
+  লেন্স: ছবি থেকে বাংলা ও ইংরেজি লেখা তোলা, এই যন্ত্রে বা AI দিয়ে; অনুবাদ, কপি, TXT। সাইটে বসানোর নিয়ম: lens-setup.md
+  সাইটে আগে থেকে যা লাগে: tesseract.min.js, ocr-worker.js, benbest.traineddata, eng.traineddata, lens-files.js, pdfsplit-lens.js, config.js, auth.js, side.js, side.css
+  সাথে নতুন: docscan.js (কাগজ কেটে সোজা ও সাদা করা), lens-ai.js (Gemini)
+-->
+<link rel="stylesheet" href="side.css">
+<style>
+:root{color-scheme:light;--g:#0a604b;--g2:#10a37a;--deep:#064434;--line:#d3e3dc;--soft:#edf7f3;--edge:#b7d2c7;--mute:#48635a;--warn:#9a4a08;
+--lift:inset 0 1px 0 #fff,0 1px 0 #fff,0 3px 0 var(--edge),0 7px 14px -5px rgba(8,62,48,.35);
+--float:inset 0 1px 0 #fff,0 2px 0 #cfe0d8,0 5px 0 -1px #dfebe6,0 24px 44px -18px rgba(8,62,48,.42)}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;min-height:100vh;color:#14302a;font:18px/1.5 "Hind Siliguri","Noto Sans Bengali","Nirmala UI",sans-serif;background:radial-gradient(900px 500px at 12% -5%,#c9f0df 0,transparent 65%),radial-gradient(800px 600px at 100% 30%,#dbe8fb 0,transparent 60%),#eaf2ef;background-attachment:fixed}
+main{max-width:1500px;margin:0 auto;padding:20px 22px 50px}
+:where(main,#keyBox) button,.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:1px solid var(--line);border-radius:12px;min-height:44px;padding:6px 16px;font:inherit;font-size:17px;font-weight:600;cursor:pointer;background:linear-gradient(#fff,#eef6f2);color:var(--g);box-shadow:var(--lift)}
+:where(main,#keyBox) button:hover,.btn:hover{background:linear-gradient(#fff,#ddf1e8);border-color:#9fcdbc}
+:where(main,#keyBox) button:active,.btn:active{transform:translateY(2px);box-shadow:inset 0 2px 5px rgba(8,62,48,.25)}
+:where(main,#keyBox) button:disabled{opacity:.45;cursor:default}
+:where(main,#keyBox) button.main,.btn.main{border-color:var(--deep);background:linear-gradient(180deg,#149a75,#0d8160 45%,#0a6c52);color:#fff;font-weight:700;box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 3px 0 var(--deep),0 8px 12px -6px rgba(6,68,52,.6)}
+main :focus-visible,.btn:focus-within{outline:3px solid #5fb585;outline-offset:3px}
+.btn input{position:absolute;width:1px;height:1px;opacity:0}
+.head{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-bottom:18px}
+h1{flex:1 1 240px;margin:0;font-size:28px;line-height:1.25;color:var(--g)}
+h2{margin:0;font-size:20px;line-height:1.3;color:var(--g)}
+.card{border:1px solid #fff;border-radius:24px;background:linear-gradient(#fff,#f6fbf9);box-shadow:var(--float)}
+
+/* শুরুতে: ছবি দেওয়ার জায়গা */
+#hero{display:grid;justify-items:center;gap:10px;padding:56px 24px 60px;text-align:center;cursor:pointer}
+#hero svg{width:190px;height:auto}
+#hero strong{font-size:27px;line-height:1.3;color:var(--g)}
+#hero span{max-width:52ch;color:var(--mute)}
+body.over #hero,body.over #view{outline:4px dashed var(--g2);outline-offset:-10px}
+
+#state{min-height:27px;margin:0 2px 12px;font-weight:600}
+#state.bad{color:#a3122f}
+#state progress{display:block;width:min(420px,100%);height:10px;margin-top:6px;accent-color:var(--g2)}
+
+#work{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(330px,1fr);gap:20px;align-items:start}
+#work.text{grid-template-columns:minmax(0,900px)}
+#view,#out{padding:16px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.zoom{display:flex;align-items:center;gap:4px;margin-left:auto}
+.zoom button{width:44px;padding:0;font-size:22px}
+.zoom b{min-width:58px;text-align:center;font-variant-numeric:tabular-nums}
+#stage{margin-top:14px;max-height:78vh;overflow:auto;border-radius:12px;background:#dfe9e4}
+#paper{position:relative;margin:0 auto;user-select:none;-webkit-user-select:none}
+#pic{display:block;width:100%;height:auto}
+#paper button{all:unset;position:absolute;box-sizing:border-box;border:1.5px solid rgba(12,128,96,.55);border-radius:4px;background:rgba(16,163,122,.09);cursor:pointer}
+#paper button:hover{background:rgba(16,163,122,.24)}
+#paper button.doubt{border:2px dashed #c56a12;background:rgba(240,160,40,.13)}
+#paper button[aria-pressed=true]{border:2px solid var(--g);background:rgba(16,163,122,.36)}
+#paper button:focus-visible{outline:3px solid #14302a;outline-offset:1px}
+#paper.plain button:not([aria-pressed=true]){border-color:transparent;background:none}
+#drag{position:absolute;border:2px solid var(--g);background:rgba(16,163,122,.18);pointer-events:none}
+
+#out{position:sticky;top:14px;display:grid;gap:12px}
+#out .row{justify-content:space-between}
+#text{width:100%;height:min(52vh,560px);min-height:200px;resize:vertical;padding:12px 14px;border:1px solid #9fbdb1;border-radius:12px;background:#fff;color:inherit;font:inherit;font-size:19px;line-height:1.65}
+.acts{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.acts .main{grid-column:1/-1;min-height:54px;font-size:20px}
+.note{margin:0;font-size:16px;color:var(--mute)}
+.note.warn{color:var(--warn);font-weight:600}
+
+#past{margin-top:26px;padding:16px 18px}
+#past ul{list-style:none;margin:10px 0 0;padding:0}
+#past li{display:flex;gap:12px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+#past li span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#past time{color:var(--mute);font-size:16px;white-space:nowrap}
+
+.how{display:flex;border:1px solid #9fbdb1;border-radius:12px;overflow:hidden;background:#fff}
+.how label{display:flex;align-items:center;min-height:44px;padding:4px 14px;font-size:17px;font-weight:600;color:var(--g);cursor:pointer}
+.how label:has(:checked){background:#0b6b54;color:#fff}
+.how label:focus-within{outline:3px solid #5fb585;outline-offset:-3px}
+.how input{position:absolute;opacity:0;width:1px;height:1px}
+select{min-height:44px;padding:4px 10px;border:1px solid #9fbdb1;border-radius:12px;background:#fff;color:inherit;font:inherit;font-size:17px}
+.trans{border-top:1px solid var(--line);padding-top:12px;display:grid;gap:12px}
+#trText{width:100%;height:210px;resize:vertical;padding:12px 14px;border:1px solid #9fbdb1;border-radius:12px;background:#fff;color:inherit;font:inherit;line-height:1.6}
+#keyBox{width:min(620px,94vw);border:0;border-radius:18px;padding:22px;color:inherit;box-shadow:0 10px 40px #0006}
+#keyBox::backdrop{background:#0008}
+#keyBox form{display:grid;gap:12px}#keyBox p,#keyBox ol{margin:0}#keyBox ol{padding-left:26px}
+#keyBox input{width:100%;min-height:48px;padding:6px 12px;border:1px solid #9fbdb1;border-radius:12px;font:inherit}
+#keyBox a{color:#0b6b54;font-weight:600}
+
+@media(max-width:1000px){#work{grid-template-columns:minmax(0,1fr)}#out{position:static}#stage{max-height:62vh}}
+@media(max-width:600px){main{padding:14px 12px 40px}h1{font-size:25px;flex-basis:100%}.head .btn,.head button{flex:1 1 40%}.how{flex:1 1 100%}.how label{flex:1;justify-content:center}#paper button,#paper button.doubt{border-width:1px;border-radius:2px;min-height:0;padding:0}#hero{padding:34px 16px 38px}#hero strong{font-size:23px}#past li{flex-wrap:wrap}#past li span{flex-basis:100%}#past time{flex:1}}
+</style>
+</head>
+<body>
+<main id="lensPage">
+  <div class="head">
+    <h1>লেন্স</h1>
+    <div class="how" role="radiogroup" aria-label="কীভাবে পড়া হবে"><label><input type="radio" name="how" value="here" checked>এই যন্ত্রে পড়ুন</label><label><input type="radio" name="how" value="ai">AI দিয়ে পড়ুন</label></div>
+    <button id="keyOpen" type="button">AI key</button>
+    <button id="phone" type="button">ফোনের ফাইল</button>
+    <button id="paste" type="button">পেস্ট করুন</button>
+    <label class="btn main">ছবি বা PDF বাছুন<input id="file" type="file" accept="image/*,application/pdf"></label>
+  </div>
+  <div id="state" role="status"></div>
+
+  <label id="hero" class="card" for="file">
+    <svg viewBox="0 0 190 130" fill="none" aria-hidden="true"><rect x="38" y="10" width="114" height="110" rx="9" fill="#fff" stroke="#b7d2c7" stroke-width="2"/><path d="M54 34h56M54 90h70M54 106h44" stroke="#a9cabd" stroke-width="7" stroke-linecap="round"/><rect x="46" y="48" width="98" height="28" rx="5" fill="#10a37a" fill-opacity=".22" stroke="#0a604b" stroke-width="2.500"/><path d="M56 62h78" stroke="#0a604b" stroke-width="7" stroke-linecap="round"/><path d="M14 30V16a8 8 0 0 1 8-8h8M160 8h8a8 8 0 0 1 8 8v14M176 100v14a8 8 0 0 1-8 8h-8M30 122h-8a8 8 0 0 1-8-8v-14" stroke="#0a604b" stroke-width="5" stroke-linecap="round"/></svg>
+    <strong id="how">ছবি কপি করে Ctrl + V চাপুন</strong>
+    <span>অথবা এখানে চেপে ছবি বাছুন, কিংবা টেনে এনে ছাড়ুন। বাংলা ও ইংরেজি দুটোই পড়া যায়।</span>
+  </label>
+
+  <div id="work" hidden>
+    <section id="view" class="card" aria-label="ছবি">
+      <div class="row">
+        <button id="turn" type="button">ঘুরিয়ে পড়ুন</button>
+        <button id="cards" type="button">আইডি কার্ড ও তথ্য তালিকা</button>
+        <button id="marks" type="button" aria-pressed="false">দাগ লুকান</button>
+        <div class="zoom"><button id="less" type="button" aria-label="ছোট করুন">−</button><b id="size"></b><button id="more" type="button" aria-label="বড় করুন">+</button></div>
+      </div>
+      <div id="stage"><div id="paper"><img id="pic" alt="যে ছবি থেকে লেখা তোলা হয়েছে" draggable="false"><div id="lines"></div><div id="drag" hidden></div></div></div>
+    </section>
+    <section id="out" class="card" aria-label="তোলা লেখা">
+      <div class="row"><h2 id="scope"></h2><button id="all" type="button">সব লেখা দেখান</button></div>
+      <textarea id="text" spellcheck="false" aria-labelledby="scope"></textarea>
+      <div class="acts">
+        <button id="copy" type="button" class="main">কপি করুন</button>
+        <button id="save" type="button">TXT ফাইল</button>
+        <button id="aiAgain" type="button">AI দিয়ে আবার পড়ুন</button>
+      </div>
+      <p id="check" class="note warn" hidden></p>
+      <div class="trans">
+        <div class="row"><h2>অনুবাদ</h2><select id="to" aria-label="কোন ভাষায়"><option value="en">ইংরেজিতে</option><option value="bn">বাংলায়</option></select></div>
+        <div class="acts"><button id="aiTrans" type="button">AI অনুবাদ</button><button id="translate" type="button">Google Translate</button></div>
+        <div id="trBox" hidden class="trans" style="border:0;padding:0"><textarea id="trText" spellcheck="false" aria-label="অনুবাদ"></textarea><div class="acts"><button id="trCopy" type="button">অনুবাদ কপি</button><button id="trSave" type="button">অনুবাদ TXT</button></div></div>
+      </div>
+      <p class="note">“এই যন্ত্রে” পড়লে ছবি কোথাও যায় না। AI দিয়ে পড়লে বা অনুবাদ করলে ছবি বা লেখা Google-এ যায়।</p>
+    </section>
+  </div>
+
+  <section id="past" class="card" hidden>
+    <div class="row"><h2>আগের লেখা</h2><button id="wipe" type="button" style="margin-left:auto">সব মুছুন</button></div>
+    <p class="note">এই ব্রাউজারেই থাকে, ১ ঘণ্টা পরে নিজে মুছে যায়।</p>
+    <ul id="list"></ul>
+  </section>
+</main>
+<dialog id="keyBox" aria-labelledby="keyHead"><form method="dialog">
+  <h2 id="keyHead">AI চালু করতে Gemini key বসান</h2>
+  <ol><li><a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio-র key পাতা</a> খুলুন।</li><li>“Create API key” চেপে key কপি করুন।</li><li>নিচে বসিয়ে সেভ করুন।</li></ol>
+  <input id="keyText" type="password" autocomplete="off" placeholder="এখানে key বসান" aria-label="Gemini key">
+  <p class="note">key শুধু এই ব্রাউজারে থাকে। কাউকে দেবেন না, চ্যাটেও লিখবেন না।</p>
+  <p class="note warn">বিনামূল্যের key দিয়ে পাঠানো ছবি ও লেখা Google নিজেদের সেবা উন্নত করতে ব্যবহার করতে পারে। গ্রাহকের NID বা গোপন কাগজ “এই যন্ত্রে” পড়ুন।</p>
+  <p id="keySay" role="status"></p>
+  <div class="row"><button id="keySave" type="button" class="main">সেভ করুন</button><button id="keyDrop" type="button">key মুছুন</button><button>বন্ধ</button></div>
+</form></dialog>
+<script src="config.js"></script>
+<script src="auth.js"></script>
+<script src="side.js"></script>
+<script src="docscan.js"></script>
+<script src="lens-ai.js"></script>
+<script src="lens-files.js"></script>
+<script src="tesseract.min.js"></script>
+<script>
+'use strict';
+if (window.DS) DS.start({need: 'ln'}); // এডমিন, আর যাকে "ln" অনুমতি দেওয়া হবে
+{
+const $ = id => document.getElementById(id);
+const make = (tag, props, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+const bn = n => String(n).replace(/\d/g, d => '০১২৩৪৫৬৭৮৯'[d]);
+
+let file = null, angle = 0, run = 0, zoom = 1;
+let lines = [];           // {text, doubt, box: [বাম, উপর, চওড়া, উঁচু] শতকরা হিসাবে}; আগের লেখা খুললে box থাকে না
+const picked = new Set(); // বাছা লাইন; কিছু বাছা না থাকলে সব লেখা
+let useAI = false, by = ''; // by: এই লেখা AI পড়েছে কি না
+let entry = null;         // "আগের লেখা" তালিকায় এই লেখার ঘর
+
+function say(text, bad, part) {
+  $('state').className = bad ? 'bad' : '';
+  $('state').textContent = text;
+  if (part !== undefined) $('state').append(part === null ? make('progress', {}) : make('progress', {max: 1, value: part}));
+}
+
+/* ---------- ইঞ্জিন: সাইটের নিজের ফাইল, প্রথম ছবি দিলে তবেই আসে ---------- */
+let engine = null, onRead = () => {};
+function reader() {
+  if (engine) return engine;
+  const site = new URL('.', location.href).href.replace(/\/$/, '');
+  engine = new Promise((ok, no) => Tesseract.createWorker(['benbest', 'eng'], 1, {
+    workerPath: site + '/ocr-worker.js', workerBlobURL: false, corePath: 'inline.js', langPath: site,
+    cacheMethod: 'none', gzip: false, errorHandler: no, logger: m => { if (m.status === 'recognizing text') onRead(m.progress); },
+  }).then(ok, no));
+  engine.catch(() => { engine = null; });
+  return engine;
+}
+
+/* ---------- ছবি তৈরি ---------- */
+const MOST = 3000, TINY = 1000; // এর বড় ছবি ছোট, এর ছোট ছবি দ্বিগুণ করে পড়া হয়
+async function prepare(source, turned) {
+  const bmp = await createImageBitmap(source, {imageOrientation: 'from-image'});
+  const long = Math.max(bmp.width, bmp.height), scale = long > MOST ? MOST / long : long < TINY ? 2 : 1;
+  const w = Math.round(bmp.width * scale), h = Math.round(bmp.height * scale), side = turned % 180 !== 0;
+  const canvas = make('canvas', {width: side ? h : w, height: side ? w : h}), g = canvas.getContext('2d', {willReadFrequently: true});
+  g.fillStyle = '#fff'; g.fillRect(0, 0, canvas.width, canvas.height);
+  g.imageSmoothingQuality = 'high';
+  g.translate(canvas.width / 2, canvas.height / 2); g.rotate(turned * Math.PI / 180);
+  g.drawImage(bmp, -w / 2, -h / 2, w, h);
+  bmp.close();
+  const clean = await DocScan.toCanvas(canvas, {maxSide: MOST});
+  // কাগজ কেটে সোজা করা হলে সেটাই দেখাতে হবে, নইলে লেখার জায়গা মেলে না; কাটা না হলে আসল ছবিই দেখানো
+  const cut = clean.width !== canvas.width || clean.height !== canvas.height;
+  return {clean, shown: cut ? clean : canvas};
+}
+
+/* ---------- পড়া ---------- */
+async function read(source, turned = 0) {
+  const mine = ++run, old = () => mine !== run;
+  file = source; angle = turned;
+  lines = []; picked.clear(); entry = null; by = ''; clearTrans();
+  $('hero').hidden = true; $('work').hidden = true;
+  say('ছবি ঠিক করা হচ্ছে…', false, null);
+  await new Promise(done => setTimeout(done, 30)); // উপরের কথাটি আগে দেখা যাক
+  let pic;
+  try { pic = await prepare(source, turned); } catch (error) {
+    console.error(error);
+    if (!old()) { $('hero').hidden = false; say('এই ছবিটা খোলা গেল না। JPG বা PNG ছবি দিয়ে আবার চেষ্টা করুন।', true); }
+    return;
+  }
+  if (old()) return;
+  const shot = await new Promise(done => pic.shown.toBlob(done, 'image/jpeg', .9));
+  if (old()) return;
+  URL.revokeObjectURL($('pic').src);
+  $('pic').src = URL.createObjectURL(shot);
+  $('work').className = ''; $('view').hidden = false; $('aiAgain').hidden = false; $('work').hidden = false;
+  setZoom(1); draw();
+  const ai = useAI && !!LensAI.key();
+  const here = readHere(pic.clean, old, !ai); // AI দিয়ে পড়লেও এটি চলে, নম্বর মেলাতে
+  here.catch(() => {});
+  let note = '';
+  if (ai) {
+    say('AI লেখা পড়ছে…', false, null);
+    try {
+      const got = await LensAI.read(pic.shown);
+      if (old()) return;
+      lines = got.map(l => ({...l, doubt: l.text.includes('[?]')}));
+      by = 'ai';
+    } catch (error) {
+      if (old()) return;
+      console.error(error);
+      note = ' ' + (WHY_AI(error)) + ' তাই এই যন্ত্রেই পড়া হয়েছে।';
+    }
+  }
+  if (by !== 'ai') try {
+    const got = await here;
+    if (old()) return;
+    lines = got;
+  } catch (error) {
+    console.error(error);
+    if (!old()) { $('hero').hidden = false; say('লেখা পড়ার ফাইল আনা গেল না। ইন্টারনেট দেখে ছবিটা আবার দিন।' + note, true); }
+    return;
+  }
+  const narrow = matchMedia('(max-width:1000px)').matches;
+  say((lines.length ? bn(lines.length) + 'টি লাইন পাওয়া গেছে' + (by === 'ai' ? ' (AI)' : '') + '। ছবির কোনো লাইনে চাপলে শুধু সেটুকু ' + (narrow ? 'নিচে' : 'ডানে') + ' আসবে।'
+    : 'কোনো লেখা পাওয়া গেল না। ছবি কাত হয়ে থাকলে “ঘুরিয়ে পড়ুন” চাপুন।') + note, !lines.length || !!note);
+  draw(); remember();
+  if (by === 'ai') compare(lines, here, old);
+}
+const WHY_AI = error => error.why ? error.message : 'AI দিয়ে পড়া গেল না।';
+async function readHere(canvas, old, loud) {
+  const tell = (...a) => { if (loud && !old()) say(...a); };
+  tell('লেখা পড়ার ফাইল আনা হচ্ছে… প্রথমবার একটু সময় লাগে (১৫ MB)।', false, null);
+  const worker = await reader();
+  if (old()) return [];
+  onRead = part => tell('লেখা পড়া হচ্ছে… ' + bn(Math.round(part * 100)) + '%', false, part);
+  onRead(0);
+  const {data} = await worker.recognize(canvas, {}, {text: true, blocks: true}), {width: w, height: h} = canvas;
+  return (data.blocks || []).flatMap(b => b.paragraphs.flatMap(p => p.lines)).filter(l => /[\p{L}\p{N}]/u.test(l.text)).map(l => ({
+    text: l.text.trim(), doubt: l.words.some(x => x.confidence < 60),
+    box: [l.bbox.x0 / w, l.bbox.y0 / h, (l.bbox.x1 - l.bbox.x0) / w, (l.bbox.y1 - l.bbox.y0) / h].map(v => v * 100),
+  }));
+}
+// AI ভুল নম্বরও নিশ্চিন্তে লেখে, তাই ৩ বা বেশি অঙ্কের প্রতিটি নম্বর এই যন্ত্রের পড়ার সাথে মেলানো হয়; না মিললে কমলা দাগ
+const numbers = text => (text.replace(/[০-৯]/g, d => '০১২৩৪৫৬৭৮৯'.indexOf(d)).match(/\d[\d\/.,\-]*/g) || []).map(n => n.replace(/\D/g, '')).filter(n => n.length > 2);
+async function compare(mine, here, old) {
+  const first = mine.map(l => numbers(l.text));
+  let seen = null;
+  try { seen = new Set((await here).flatMap(l => numbers(l.text))); } catch { /* মেলানো না গেলে সব নম্বরেই দাগ */ }
+  if (old() || lines !== mine) return;
+  mine.forEach((l, i) => { if (first[i].some(n => !seen || !seen.has(n))) l.doubt = true; });
+  drawMarks();
+}
+
+/* ---------- দেখানো ---------- */
+const chosen = () => picked.size ? lines.filter(l => picked.has(l)) : lines;
+const wholeText = () => lines.map(l => l.text).filter(Boolean).join('\n');
+
+function draw() { drawMarks(); fill(); }
+function drawMarks() {
+  $('lines').replaceChildren(...lines.filter(l => l.box).map(l => {
+    const b = make('button', {type: 'button', className: l.doubt ? 'doubt' : ''}), [x, y, w, h] = l.box;
+    b.style.cssText = `left:${x - .3}%;top:${y - .2}%;width:${w + .6}%;height:${h + .4}%`;
+    b.line = l;
+    return b;
+  }));
+  const doubts = lines.filter(l => l.doubt).length;
+  $('check').hidden = !doubts;
+  $('check').textContent = `কমলা দাগ দেওয়া ${bn(doubts)}টি লাইনে ভুল থাকতে পারে, ছবির সাথে মিলিয়ে নিন।`;
+  paint();
+}
+function paint() {
+  for (const b of $('lines').children) {
+    b.setAttribute('aria-pressed', picked.has(b.line));
+    b.setAttribute('aria-label', b.line.text || 'মুছে ফেলা লাইন');
+  }
+}
+const ready = text => { for (const id of ['copy', 'save', 'translate', 'aiTrans']) $(id).disabled = !text; };
+function fill() {
+  paint();
+  const some = picked.size > 0, text = chosen().map(l => l.text).filter((t, i, all) => t || all.length === 1).join('\n');
+  $('text').value = text;
+  $('scope').textContent = some ? `বাছা ${bn(picked.size)}টি লাইন` : 'সব লেখা';
+  $('all').hidden = !some;
+  ready(text);
+  if (text) $('to').value = /[\u0980-\u09FF]/.test(text) ? 'en' : 'bn';
+}
+
+// হাতে ঠিক করা লেখা লাইনে লাইনে ফিরিয়ে রাখা, যেন আরেক লাইন বাছলেও না হারায়।
+// আগে-পরে যা বদলায়নি তা যার যার জায়গায় থাকে, মাঝের বদলানো অংশ ওই জায়গার লাইনগুলোতে বসে
+$('text').addEventListener('input', () => {
+  const now = $('text').value.split('\n'), owners = [], before = [];
+  for (const l of chosen()) if (l.text || chosen().length === 1) for (const t of l.text.split('\n')) { owners.push(l); before.push(t); }
+  if (!owners.length) { // সব মুছে আবার লিখলে
+    const l = chosen()[0] || {text: ''};
+    if (!lines.length) lines.push(l);
+    owners.push(l); before.push('');
+  }
+  let head = 0, tail = 0;
+  while (head < now.length && head < before.length && now[head] === before[head]) head++;
+  while (tail < now.length - head && tail < before.length - head && now[now.length - 1 - tail] === before[before.length - 1 - tail]) tail++;
+  const middle = owners.slice(head, owners.length - tail), kept = new Map();
+  const put = (l, t) => kept.has(l) ? kept.get(l).push(t) : kept.set(l, [t]);
+  now.forEach((t, i) => {
+    if (i < head) put(owners[i], t);
+    else if (i >= now.length - tail) put(owners[owners.length - (now.length - i)], t);
+    else put(middle.length ? middle[Math.min(i - head, middle.length - 1)] : owners[Math.max(0, head - 1)], t);
+  });
+  for (const l of new Set(owners)) l.text = (kept.get(l) || []).join('\n');
+  ready($('text').value);
+  paint(); remember();
+});
+
+/* ---------- ছবিতে বাছা: চাপলে একটি লাইন, মাউসে টানলে ঘেরের সব লাইন ---------- */
+let from = null, dragged = false;
+const spot = e => { const r = $('paper').getBoundingClientRect(); return [(e.clientX - r.left) / r.width * 100, (e.clientY - r.top) / r.height * 100]; };
+$('paper').addEventListener('pointerdown', e => {
+  dragged = false;
+  if (e.button || e.pointerType === 'touch') return; // আঙুলে টানলে পাতা সরে
+  from = {at: spot(e), x: e.clientX, y: e.clientY, had: e.ctrlKey || e.shiftKey || e.metaKey ? [...picked] : []};
+});
+$('paper').addEventListener('pointermove', e => {
+  if (!from || (!dragged && Math.hypot(e.clientX - from.x, e.clientY - from.y) < 6)) return;
+  if (!dragged) { dragged = true; $('paper').setPointerCapture(e.pointerId); }
+  const to = spot(e).map(v => Math.min(100, Math.max(0, v))), [x0, x1] = [from.at[0], to[0]].sort((a, b) => a - b), [y0, y1] = [from.at[1], to[1]].sort((a, b) => a - b);
+  $('drag').hidden = false;
+  $('drag').style.cssText = `left:${x0}%;top:${y0}%;width:${x1 - x0}%;height:${y1 - y0}%`;
+  picked.clear();
+  from.had.forEach(l => picked.add(l));
+  for (const l of lines) { if (!l.box) continue; const [x, y, w, h] = l.box; if (x < x1 && x + w > x0 && y < y1 && y + h > y0) picked.add(l); }
+  fill();
+});
+for (const kind of ['pointerup', 'pointercancel']) $('paper').addEventListener(kind, () => { from = null; $('drag').hidden = true; });
+$('paper').addEventListener('click', e => {
+  if (dragged) { dragged = false; return; }
+  const b = e.target.closest('#lines button');
+  if (!b) picked.clear(); else if (!picked.delete(b.line)) picked.add(b.line);
+  fill();
+});
+
+function setZoom(z) {
+  zoom = Math.min(3, Math.max(.5, z));
+  $('paper').style.width = zoom * 100 + '%';
+  $('size').textContent = bn(Math.round(zoom * 100)) + '%';
+  $('less').disabled = zoom <= .5; $('more').disabled = zoom >= 3;
+}
+$('less').onclick = () => setZoom(zoom - .25);
+$('more').onclick = () => setZoom(zoom + .25);
+$('marks').onclick = () => { const off = $('paper').classList.toggle('plain'); $('marks').textContent = off ? 'দাগ দেখান' : 'দাগ লুকান'; $('marks').setAttribute('aria-pressed', off); };
+$('turn').onclick = () => read(file, (angle + 90) % 360);
+$('aiAgain').onclick = () => { if (chooseAI(true)) read(file, angle); };
+$('cards').onclick = () => bigLens([file]);
+$('all').onclick = () => { picked.clear(); fill(); };
+
+/* ---------- কপি, ফাইল, অনুবাদ ---------- */
+async function copy(text, box = $('text')) {
+  try { await navigator.clipboard.writeText(text); return true; } catch {
+    box.focus(); box.select();
+    return document.execCommand('copy');
+  }
+}
+function copier(id, from) {
+  const b = $(id), name = b.textContent;
+  let back = 0;
+  b.onclick = async () => {
+    const ok = await copy($(from).value, $(from));
+    clearTimeout(back);
+    b.textContent = ok ? 'কপি হয়েছে ✓' : 'কপি হয়নি, Ctrl + C চাপুন';
+    back = setTimeout(() => { b.textContent = name; }, 1800);
+  };
+}
+copier('copy', 'text'); copier('trCopy', 'trText');
+function download(text, more) {
+  const name = (file && file.name && !/^image\.\w+$/.test(file.name) ? file.name.replace(/\.[^.]+$/, '') : 'ছবির লেখা') + more + '.txt';
+  const url = URL.createObjectURL(new Blob(['\uFEFF' + text.replace(/\n/g, '\r\n')], {type: 'text/plain;charset=utf-8'})); // Notepad-এ যেন বাংলা ঠিক খোলে
+  make('a', {href: url, download: name}).click();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+}
+$('save').onclick = () => download($('text').value, '');
+$('trSave').onclick = () => download($('trText').value, ' (অনুবাদ)');
+
+let trTurn = 0;
+function clearTrans() { trTurn++; $('trBox').hidden = true; $('trText').value = ''; $('aiTrans').textContent = 'AI অনুবাদ'; }
+$('aiTrans').onclick = async () => {
+  if (!LensAI.key()) return askKey();
+  const mine = ++trTurn;
+  $('aiTrans').textContent = 'অনুবাদ হচ্ছে…'; $('aiTrans').disabled = true;
+  try {
+    const text = await LensAI.translate($('text').value, $('to').value);
+    if (mine === trTurn) { $('trText').value = text; $('trBox').hidden = false; }
+  } catch (error) { console.error(error); if (mine === trTurn) say(error.why ? error.message : 'অনুবাদ করা গেল না।', true); }
+  if (mine === trTurn) $('aiTrans').textContent = 'AI অনুবাদ';
+  ready($('text').value);
+};
+$('translate').onclick = async () => {
+  const text = $('text').value, to = $('to').value, part = encodeURIComponent(text), big = part.length > 6000;
+  const page = `https://translate.google.com/?sl=auto&tl=${to}&op=translate`;
+  if (big) say(await copy(text) ? 'লেখা বড়, তাই কপি করা হয়েছে। অনুবাদের পাতায় Ctrl + V চাপুন।' : 'লেখা বড়। লেখাটি কপি করে অনুবাদের পাতায় বসান।');
+  window.open(big ? page : page + '&text=' + part, '_blank', 'noopener');
+};
+
+/* ---------- AI চালু-বন্ধ ও key ---------- */
+function setHow(ai) { useAI = ai; document.querySelector(`[name=how][value=${ai ? 'ai' : 'here'}]`).checked = true; try { localStorage.setItem('lens-how', ai ? 'ai' : 'here'); } catch { /* পরের বার শুরুরটিই */ } }
+function askKey() { $('keyText').value = ''; $('keySay').textContent = LensAI.key() ? 'এই ব্রাউজারে একটি key বসানো আছে।' : ''; $('keyDrop').hidden = !LensAI.key(); $('keyBox').showModal(); }
+function chooseAI(ai) { const ok = !ai || !!LensAI.key(); setHow(ai && ok); if (!ok) askKey(); return ok; }
+for (const r of document.querySelectorAll('[name=how]')) r.onchange = () => chooseAI(r.value === 'ai');
+$('keyOpen').onclick = askKey;
+$('keySave').onclick = async () => {
+  const value = $('keyText').value.trim();
+  if (!value) { $('keySay').textContent = 'আগে key বসান।'; return; }
+  $('keySave').disabled = true; $('keySay').textContent = 'key দেখা হচ্ছে…';
+  try { await LensAI.setKey(value); setHow(true); $('keyBox').close(); say('AI চালু হয়েছে। এখন ছবি দিলে AI দিয়ে পড়া হবে।'); }
+  catch (error) { $('keySay').textContent = error.why === 'key' ? 'এই key কাজ করছে না। আবার কপি করে বসান।' : error.why ? error.message : 'key রাখা গেল না।'; }
+  $('keySave').disabled = false;
+};
+$('keyText').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $('keySave').click(); } };
+$('keyDrop').onclick = () => { LensAI.forget(); setHow(false); askKeyAgain(); };
+const askKeyAgain = () => { $('keySay').textContent = 'key মুছে ফেলা হয়েছে।'; $('keyDrop').hidden = true; };
+let how = ''; try { how = localStorage.getItem('lens-how'); } catch { /* শুরুরটি */ }
+setHow(how === 'ai' && !!LensAI.key());
+
+/* ---------- আগের লেখা: সাইটের লেন্সের তালিকার মতো ১ ঘণ্টা থাকে, যেন এক গ্রাহকের তথ্য পরে না থেকে যায় ---------- */
+const KEY = 'lens-past', LIFE = 3600000, MANY = 10;
+function past() {
+  let all = [];
+  try { all = JSON.parse(localStorage.getItem(KEY)) || []; } catch { /* নষ্ট হলে খালি ধরা */ }
+  return all.filter(x => x.t > Date.now() - LIFE);
+}
+function keep(all) {
+  try { all.length ? localStorage.setItem(KEY, JSON.stringify(all)) : localStorage.removeItem(KEY); } catch { /* জায়গা না থাকলে তালিকা ছাড়াই চলে */ }
+  $('past').hidden = !all.length;
+  $('list').replaceChildren(...all.map(x => make('li', {},
+    make('span', {textContent: x.text.split('\n').find(t => t.trim()) || ''}),
+    make('time', {textContent: new Date(x.t).toLocaleTimeString('bn-BD', {hour: 'numeric', minute: '2-digit'})}),
+    make('button', {type: 'button', textContent: 'খুলুন', onclick: () => reopen(x)}),
+    make('button', {type: 'button', textContent: 'মুছুন', onclick: () => { if (entry === x.t) entry = null; keep(past().filter(o => o.t !== x.t)); }}))));
+}
+function remember() {
+  const text = wholeText(), all = past(), had = all.find(x => x.t === entry);
+  if (had) had.text = text;
+  else if (text) { entry = Date.now(); all.unshift({t: entry, text}); }
+  keep(all.filter(x => x.text).slice(0, MANY));
+}
+function reopen(x) {
+  run++; file = null; by = ''; picked.clear(); clearTrans(); entry = x.t;
+  lines = x.text.split('\n').map(text => ({text, doubt: false}));
+  $('hero').hidden = true; $('view').hidden = true; $('aiAgain').hidden = true; $('work').className = 'text'; $('work').hidden = false;
+  say('আগের লেখা খোলা হয়েছে। এর ছবি রাখা হয় না।');
+  draw(); scrollTo({top: 0});
+}
+$('wipe').onclick = () => { entry = null; keep([]); };
+keep(past());
+setInterval(() => keep(past()), 60000);
+
+/* ---------- ছবি নেওয়া: বাছা, পেস্ট, টেনে আনা ---------- */
+const inside = () => (!window.DS || DS.inside()) && !document.querySelector('dialog[open]'); // লগইনের পর্দা বা অন্য বাক্স খোলা থাকতে কিছু নেওয়া হয় না
+// আগের বড় লেন্স: আইডি কার্ড চেনা, তথ্যের তালিকা, দলিলে বসানো, আর PDF
+async function bigLens(files) {
+  say('লেন্স খোলা হচ্ছে…');
+  try { await LensFiles.open(files, {}); say(''); } catch (error) { console.error(error); say(LensFiles.why(error), true); }
+}
+$('phone').onclick = () => LensFiles.phone({});
+function take(list) {
+  const got = [...list], image = got.find(f => f.type.startsWith('image/')), pdfs = got.filter(f => f.type === 'application/pdf' || /\.pdf$/i.test(f.name));
+  if (pdfs.length) bigLens(pdfs);
+  else if (image) read(image);
+  else if (got.length) say('এখানে শুধু ছবি বা PDF নেওয়া যায়।', true);
+}
+$('file').onchange = () => { const list = [...$('file').files]; $('file').value = ''; take(list); };
+$('paste').onclick = async () => {
+  try {
+    for (const item of await navigator.clipboard.read()) {
+      const type = item.types.find(t => t.startsWith('image/'));
+      if (type) return read(await item.getType(type));
+    }
+    say('কপি করা কোনো ছবি নেই। আগে ছবিটা কপি করুন।', true);
+  } catch { say('ব্রাউজার পেস্ট করতে দেয়নি। কিবোর্ডে Ctrl + V চাপুন।', true); }
+};
+addEventListener('paste', e => {
+  // Word বা Excel থেকে লেখা কপি করলে সাথে ছবিও আসে, তাই লেখা থাকলে ছবি ধরা হয় না
+  if (!inside() || e.clipboardData.getData('text/plain').trim()) return;
+  const list = [...e.clipboardData.items].filter(i => i.kind === 'file').map(i => i.getAsFile()).filter(Boolean);
+  if (list.length) { e.preventDefault(); take(list); }
+});
+addEventListener('dragover', e => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); document.body.classList.add('over'); } });
+addEventListener('dragleave', e => { if (!e.relatedTarget) document.body.classList.remove('over'); });
+addEventListener('drop', e => { document.body.classList.remove('over'); if (e.dataTransfer.files.length) { e.preventDefault(); if (inside()) take(e.dataTransfer.files); } });
+addEventListener('keydown', e => { // ছবিতে লাইন বেছে সোজা Ctrl + C
+  if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 'c' || $('work').hidden || !picked.size || !inside() || e.target.matches('input,textarea') || String(getSelection())) return;
+  e.preventDefault(); $('copy').click();
+});
+if (/Android|iPhone|iPad/i.test(navigator.userAgent)) { $('how').textContent = 'ছবি তুলুন বা বাছুন'; $('paste').hidden = true; }
+}
+</script>
+</body>
+</html>
