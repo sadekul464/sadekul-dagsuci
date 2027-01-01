@@ -511,7 +511,7 @@ $('paste').onclick = async () => {
       if (type) return read(await item.getType(type));
     }
     say('কপি করা কোনো ছবি নেই। আগে ছবিটা কপি করুন।', true);
-  } catch { say('ব্রাউজার পেস্ট করতে দেয়নি। কিবোর্ডে Ctrl + V চাপুন।', true); }
+  } catch { say('ব্রাউজার পেস্ট করতে দেয়নি। অনুমতি চাইলে দিন, নয়তো Ctrl + V চাপুন বা ছবিটা বেছে দিন।', true); }
 };
 addEventListener('paste', e => {
   // Word বা Excel থেকে লেখা কপি করলে সাথে ছবিও আসে, তাই লেখা থাকলে ছবি ধরা হয় না
@@ -526,7 +526,7 @@ addEventListener('keydown', e => { // ছবিতে লাইন বেছে 
   if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 'c' || $('work').hidden || !picked.size || !inside() || e.target.matches('input,textarea') || String(getSelection())) return;
   e.preventDefault(); $('copy').click();
 });
-if (/Android|iPhone|iPad/i.test(navigator.userAgent)) { $('how').textContent = 'ছবি তুলুন বা বাছুন'; $('paste').hidden = true; }
+if (/Android|iPhone|iPad/i.test(navigator.userAgent)) { $('how').textContent = 'ছবি তুলুন, বাছুন বা পেস্ট করুন'; $('paste').hidden = !(navigator.clipboard && navigator.clipboard.read); }
 }
 </script>
 </body>
