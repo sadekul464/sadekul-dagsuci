@@ -1,5 +1,15 @@
 # লেন্স পাতা সাইটে বসানো
 
+সহজ পথ: সাইটের মালিকের Google অ্যাকাউন্টে https://shell.cloud.google.com খুলে এই এক লাইন চালালে নিচের ১ থেকে ৪ নম্বর ধাপ নিজে হয়ে যায়:
+
+```bash
+curl -fsSLO https://raw.githubusercontent.com/sadekul464/sadekul-dagsuci/claude/exciting-newton-jsyzrb/lens-install.py && python3 lens-install.py
+```
+
+আগের অবস্থায় ফেরা: `python3 lens-install.py rollback`। কম্পিউটারের মূল ফোল্ডারেও বদলগুলো বসাতে হবে, নাহলে পরের আপলোডে লেন্স মুছে যাবে।
+
+হাতে বসালে নিচের ধাপগুলো।
+
 ## ১. ফাইল
 
 সাইটের ফোল্ডারে (`home.html` যেখানে আছে) রাখুন:

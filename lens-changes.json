@@ -1,0 +1,492 @@
+{
+"pdfsplit-lens.js": {
+"before": "ece8b1d9fde688a04eca1eef7e01e1de9449495599766ed80a2ec5b473f2e50f",
+"after": "6f7e126e32760cbc4c2f0bc4275bdb1322b668ff9c47f4907807d45709ca0add",
+"edits": [
+[
+147,
+149,
+[
+"  // ---- ইঞ্জিন ----\n",
+"  // page: ছোট বাংলা ইঞ্জিন, পাতা খুলেই শব্দের জায়গা, কাত কি না আর কার্ড কি না দেখে।\n",
+"  // box ও sharp: বড় বাংলা আর ইংরেজি একসাথে (বেশি নির্ভুল, একটু ধীর)। box টানা বাক্স পড়ে, sharp পুরো পাতা আবার পড়ে শব্দগুলো শুধরায়;\n",
+"  // দুর্বল যন্ত্রে এই দুই কাজ একই ইঞ্জিনে। অফলাইন ফাইলে বড় ইঞ্জিন নেই, তাই সেখানে আগের মতো ছোটটিই\n",
+"  const engines = {}, online = /^https?:$/.test(location.protocol);\n"
+]
+],
+[
+150,
+151,
+[
+"  const weak = (navigator.hardwareConcurrency || 2) < 4 || navigator.deviceMemory <= 4;\n",
+"  const engineOf = work => !weak || work === \"page\" ? work : online ? \"box\" : \"page\";\n",
+"  function engineFor(key){\n"
+]
+],
+[
+152,
+154,
+[
+"    if (!engines[key]) { engines[key] = key === \"page\" || !online ? newEngine() : cardEngine([\"benbest\", \"eng\"]); engines[key].catch(() => delete engines[key]); }\n"
+]
+],
+[
+175,
+176,
+[
+"    const key = engineOf(work), engine = await engineFor(key);\n"
+]
+],
+[
+177,
+178,
+[
+"    const run = (queue[key] || Promise.resolve()).then(async () => {\n"
+]
+],
+[
+181,
+182,
+[
+"    queue[key] = run.catch(() => {});\n"
+]
+],
+[
+349,
+349,
+[
+"  // strong: বড় ইঞ্জিনের পড়া। সেটি ইংরেজি জানে, তাই আকার মিলিয়ে নম্বর বদলানো হয় না (অচেনা ফন্টে ১ কে ৩ ধরত), শুধু অস্পষ্ট হলে মিলিয়ে দেখা হয়\n"
+]
+],
+[
+350,
+351,
+[
+"  function fixNumbers(lines, ready, k = 1, strong = false){\n"
+]
+],
+[
+363,
+364,
+[
+"      if (!latin(word.text) || (strong && (word.confidence >= 80 || /[A-Za-z]/.test(word.text)))) continue;\n"
+]
+],
+[
+366,
+366,
+[
+"      if (strong) { if (got && bare(got.text) === bare(word.text)) word.confidence = 95; else doubt = true; continue; }\n"
+]
+],
+[
+424,
+424,
+[
+"  const over = (a, b) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y)), sameSpot = (a, b) => over(a, b) > .5 * Math.min(a.w * a.h, b.w * b.h);\n",
+"  let rough = []; // এই পাতার ছোট ইঞ্জিনের পড়া শব্দ\n",
+"  // বাংলা নম্বরে ভোট: একেক ইঞ্জিন একেক জায়গায় ভুল করে (১০২৪ -> 8028, ৪৫২১ -> ৪৫২৬), তাই ছোট ও বড় ইঞ্জিন না মিললে\n",
+"  // নম্বরটুকু তৃতীয়বার শুধু অঙ্ক ধরে পড়া হয়; যে দুটি মেলে সেটিই বসে, কোনোটি না মিললে শব্দে doubt থাকে।\n",
+"  // small: ছোট ইঞ্জিনের শব্দ, at: ready ছবির ঘের থেকে পাতার জায়গা। ফেরত: সন্দেহ আছে কি না\n",
+"  const numberIn = text => text.match(NUMBER)?.[0] || \"\";\n",
+"  async function vote(lines, ready, small, at){\n",
+"    let doubt = false, left = 40; // ঘন পাতায় যেন বেশি দেরি না হয়\n",
+"    for (const w of lines.flatMap(l => l.words)) {\n",
+"      if (/[০-৯]/.test(w.text)) w.text = w.text.replace(/[802]/g, d => toBn(({8: \"4\"})[d] || d)); // এক শব্দে দুই ভাষার অঙ্ক: 8৫২১ -> ৪৫২১\n",
+"      const big = numberIn(w.text);\n",
+"      if (!big || /[A-Za-z]/.test(w.text)) continue;\n",
+"      const here = at(w.bbox), q = small.find(o => /[০-৯]/.test(o.text) && !/[\\dA-Za-z]/.test(o.text) && sameSpot(o, here)), first = q ? numberIn(q.text) : \"\";\n",
+"      if (!first && !/[০-৯]/.test(big)) continue; // ইংরেজি নম্বর\n",
+"      const set = n => { w.text = w.text.replace(big, n); };\n",
+"      if (bare(first) === bare(big)) continue;\n",
+"      let third = \"\";\n",
+"      if (left-- > 0) {\n",
+"        const b = w.bbox, k = 30 / Math.max(8, b.y1 - b.y0), part = make(\"canvas\", {width: Math.ceil((b.x1 - b.x0 + 8) * k) + 40, height: 30 + Math.ceil(8 * k) + 40}), g = part.getContext(\"2d\", {willReadFrequently: true});\n",
+"        g.fillStyle = \"#fff\"; g.fillRect(0, 0, part.width, part.height); g.imageSmoothingQuality = \"high\";\n",
+"        g.drawImage(ready, b.x0 - 4, b.y0 - 4, b.x1 - b.x0 + 8, b.y1 - b.y0 + 8, 20, 20, (b.x1 - b.x0 + 8) * k, (b.y1 - b.y0 + 8) * k);\n",
+"        third = numberIn((await ocrCard(\"ben\", part, \"7\", BN + \"/.,-\")).text.replace(/\\s+/g, \"\"));\n",
+"      }\n",
+"      if (third && bare(third) === bare(big)) set(third);\n",
+"      else if (third && bare(third) === bare(first)) set(first);\n",
+"      else { if (!/[০-৯]/.test(big)) set(third || first); w.doubt = doubt = true; }\n",
+"    }\n",
+"    return doubt;\n",
+"  }\n"
+]
+],
+[
+425,
+426,
+[
+"  const banglaNumbers = lines => lines.flatMap(l => l.words).filter(w => online || !latin(w.text)).flatMap(w => toEn(w.text).match(/\\d+/g) || []).join(\" \");\n"
+]
+],
+[
+427,
+428,
+[
+"  async function readPiece(canvas, r){\n",
+"    const share = r.h;\n"
+]
+],
+[
+435,
+436,
+[
+"    const k = big ? 34 / tall : tall < 28 ? 1.3 : .82, again = big || !online || lines.length < 7; // বড় বাক্সে দুইবার পড়লে অনেক দেরি হয়, সেখানে নম্বর ভোটেই মেলে\n",
+"    const small = again ? readable(resized(canvas, k)) : null, second = again ? await read(small, mode) : [];\n"
+]
+],
+[
+437,
+438,
+[
+"    if (big && second.length) { lines = second; doubt = fixNumbers(lines, ready, 1 / k, online) || doubt; } else doubt = fixNumbers(lines, ready, 1, online) || doubt;\n",
+"    if (online) {\n",
+"      const q = lines === second ? k : 1, W = canvas.width * q / r.w, H = canvas.height * q / r.h;\n",
+"      doubt = await vote(lines, lines === second ? small : ready, rough, b => ({x: r.x + (b.x0 - PAD) / W, y: r.y + (b.y0 - PAD) / H, w: (b.x1 - b.x0) / W, h: (b.y1 - b.y0) / H})) || doubt;\n",
+"    }\n"
+]
+],
+[
+459,
+460,
+[
+"      const got = await readPiece(canvas, r), {text, all} = trust(got.text, await insideNumbers(doc, n, angle, r)), doubt = got.doubt && !all;\n"
+]
+],
+[
+473,
+474,
+[
+"  async function readSheet(doc, n, angle, canvas, work = \"page\", small = []){\n"
+]
+],
+[
+475,
+476,
+[
+"    const box = seen.get(doc), key = n + \":\" + angle + \":\" + work;\n"
+]
+],
+[
+477,
+479,
+[
+"    const ready = readable(canvas), lines = linesOf(await recognize(work, ready, \"3\")), w = canvas.width, h = canvas.height, found = [];\n",
+"    fixNumbers(lines, ready, 1, work === \"sharp\");\n",
+"    if (work === \"sharp\") await vote(lines, ready, small, b => ({x: (b.x0 - PAD) / w, y: (b.y0 - PAD) / h, w: (b.x1 - b.x0) / w, h: (b.y1 - b.y0) / h}));\n"
+]
+],
+[
+486,
+487,
+[
+"      found.push({text: trust(word.text.normalize(\"NFC\").replace(/[|_]/g, \"\").trim(), inside).text, sure: word.confidence, doubt: !!word.doubt && !inside.length, line: l,\n"
+]
+],
+[
+635,
+636,
+[
+"    const all = tidy(mend(text).replace(/^.*?[ঠতট]িকান[াী]\\s*[:ঃ;.]?\\s*/, \"\").replace(/রান্তা/g, \"রাস্তা\").replace(/হোল্ডিৎ/g, \"হোল্ডিং\").replace(/পৌরসতা/g, \"পৌরসভা\")).replace(/\\s*,[\\s,]*/g, \", \").replace(/[\\s,।]+$/, \"\"), out = {}, plain = t => tidy(t || \"\").replace(/^[\\s,.\\/\\u09BC-\\u09CD]+|[\\s,.।\\/]+$/g, \"\");\n"
+]
+],
+[
+829,
+829,
+[
+"    const shaky = words.filter(w => w.doubt).map(w => numberIn(w.text)).filter(Boolean);\n",
+"    for (const f of found) if (shaky.some(n => f.value.includes(n))) f.doubt = true;\n"
+]
+],
+[
+831,
+832,
+[
+"      const chip = make(\"button\", {type: \"button\", className: f.certain ? \"sure\" : f.doubt ? \"check\" : \"\", title: f.certain ? \"কার্ডের যাচাই-অঙ্ক মিলেছে, নিশ্চিত\" : f.doubt ? \"এটি ছবির সাথে মিলিয়ে নিন\" : \"চাপলে কপি হবে\"},\n"
+]
+],
+[
+835,
+836,
+[
+"        put(f.value); took = f; aim(f.label);\n",
+"        copy(f.value).then(ok => tell(ok ? `${f.label} কপি হয়েছে। এখন যেকোনো ঘরে Ctrl + V দিন। পাতার সাথে মিলিয়ে নিন।` : `${f.label} নেওয়া হলো। পাতার সাথে মিলিয়ে নিন।`));\n"
+]
+],
+[
+868,
+868,
+[
+"  // বড় ইঞ্জিনের পড়া এলে শব্দগুলো বদলানো; যে শব্দগুলো বাছা ছিল সেগুলো বাছাই থাকে\n",
+"  function sharpen(better){\n",
+"    const old = [...picked].map(i => words[i]), untouched = old.length && $(\"lensText\").value === pickedText();\n",
+"    words = better;\n",
+"    picked.clear();\n",
+"    words.forEach((w, i) => { if (old.some(o => sameSpot(o, w))) picked.add(i); });\n",
+"    drawWords(); paintWords();\n",
+"    if (untouched) put(pickedText());\n",
+"  }\n",
+"  // কার্ডের তথ্য বড় ইঞ্জিনের পড়ার সাথে মিলিয়ে দেখা: নম্বরে সামান্য গরমিল হলে বা নামের শেষটুকু কাটা পড়লে সেটিরটি বসে, আর মিলিয়ে নিতে বলা হয়\n",
+"  function checkCards(got){\n",
+"    const lines = new Map();\n",
+"    for (const w of words) lines.set(w.line, [...lines.get(w.line) || [], w.text]);\n",
+"    const known = facts([...lines.values()].map(l => l.join(\" \")).join(\"\\n\"));\n",
+"    for (const f of got) if ([\"নাম\", \"পিতা\", \"মাতা\", \"স্বামী\"].includes(f.label)) {\n",
+"      const more = known.find(o => o.label === f.label && o.value.startsWith(f.value + \" \"));\n",
+"      if (more) { f.value = more.value; f.doubt = true; }\n",
+"    }\n",
+"    // ঠিকানাও: দুই পড়া এক হলে সেটিই, না মিললে বড় ইঞ্জিনেরটি বসে আর ⚠ দেখানো হয়\n",
+"    const rows = [...lines.values()].map(l => l.join(\" \")), PARTS = [\"গ্রাম\", \"ডাকঘর\", \"উপজেলা\", \"জেলা\", \"ঠিকানা\"];\n",
+"    const other = rows.flatMap((t, i) => {\n",
+"      if (!/[ঠতট]িকান[াী]\\s*[:ঃ;.]|গ্রা[মযঘ]\\s*\\//.test(t) || /গ্রা[মযঘ]\\s*\\//.test(t) && i && /[ঠতট]িকান[াী]\\s*[:ঃ;.]/.test(rows[i - 1])) return [];\n",
+"      const mine = [t];\n",
+"      for (const q of rows.slice(i + 1, i + 4)) { if (/রক্ত|গ্রুপ|জন্মস্থান|প্রদান|কর্তৃ|স্বাক্ষ/.test(q)) break; mine.push(q); }\n",
+"      const parts = addressParts(mine.join(\" \"));\n",
+"      return parts[\"গ্রাম\"] && parts[\"ঠিকানা\"] ? [parts] : [];\n",
+"    });\n",
+"    const same = (a = \"\", b = \"\") => { const x = new Set([...a].map((c, i) => c + (a[i + 1] || \"\"))), y = [...b].map((c, i) => c + (b[i + 1] || \"\")); return y.filter(c => x.has(c)).length / Math.max(1, y.length); };\n",
+"    got.forEach((f, at) => {\n",
+"      if (f.label !== \"ঠিকানা\") return;\n",
+"      const best = other.map(o => ({o, like: same(o[\"ঠিকানা\"], f.value)})).sort((a, b) => b.like - a.like)[0];\n",
+"      if (!best || best.like < .6) return;\n",
+"      const plain = t => t.replace(/[^\\p{L}\\p{M}\\p{N}]/gu, \"\");\n",
+"      for (let i = at; i >= 0 && PARTS.includes(got[i].label) && (i === at || got[i].label !== \"ঠিকানা\"); i--) {\n",
+"        const value = best.o[got[i].label];\n",
+"        if (value && plain(value) === plain(got[i].value) || !value && plain(best.o[\"ঠিকানা\"]).includes(plain(got[i].value))) continue;\n",
+"        got[i].doubt = true;\n",
+"        if (value && !/[A-Za-z$]/.test(value)) got[i].value = value; // মাঝে ইংরেজি অক্ষর ঢুকলে সেই পড়াটা ভাঙা\n",
+"      }\n",
+"    });\n",
+"    const ids = words.filter(w => w.sure >= 80).flatMap(w => toEn(w.text).match(/(?<!\\d)(?:\\d{10}|\\d{13}|\\d{17})(?!\\d)/g) || []);\n",
+"    for (const f of got) if (f.label === \"এনআইডি\" && !f.certain && !ids.includes(f.value)) {\n",
+"      const near = ids.filter(x => x.length === f.value.length && gap(x, f.value) < 4);\n",
+"      if (near.length) { f.value = near[0]; f.doubt = true; }\n",
+"    }\n",
+"  }\n"
+]
+],
+[
+874,
+875,
+[
+"    page = n; words = []; rough = []; cards = []; picked.clear(); setMark(null); drawWords(); showPiece(null);\n"
+]
+],
+[
+889,
+890,
+[
+"      words = rough = found; drawWords(); paintWords();\n"
+]
+],
+[
+909,
+909,
+[
+"      // কোন দিকে সোজা তা জানার পরে বড় ইঞ্জিনে আবার পড়া, কার্ড দেখার সাথে সাথেই চলে\n",
+"      const better = online ? readSheet(doc, n, turn, canvas, \"sharp\", found).catch(err => { console.warn(\"বড় ইঞ্জিন\", err); return null; }) : null;\n"
+]
+],
+[
+913,
+913,
+[
+"        if (better) {\n",
+"          if ($(\"lensSay\").textContent.startsWith(HELP)) tell(HELP + \" আরও নির্ভুল করে পড়া হচ্ছে…\");\n",
+"          const sharp = await better;\n",
+"          if (mine !== pageTurn) return;\n",
+"          if (sharp?.length) sharpen(sharp);\n",
+"        }\n"
+]
+],
+[
+914,
+914,
+[
+"          checkCards(got);\n"
+]
+],
+[
+922,
+923,
+[
+"        const poor = clearWords(words) < 4 && !words.some(w => w.sure >= 80);\n"
+]
+],
+[
+995,
+995,
+[
+"  const pickedText = () => tidy([...picked].sort((a, b) => a - b).map(i => words[i].text).join(\" \")); // পড়ার ক্রমেই থাকে, যে ক্রমেই চাপা হোক\n"
+]
+],
+[
+1005,
+1007,
+[
+"    const list = [...picked].map(i => words[i]);\n",
+"    put(pickedText());\n"
+]
+],
+[
+1013,
+1014,
+[
+"    tell((list.some(w => w.doubt) ? \"⚠ নম্বরটি নিশ্চিত নয়, ছবির সাথে মিলিয়ে নিন। \" : \"\") + \"আরো শব্দে চাপলে জুড়বে, আবার চাপলে বাদ যাবে।\");\n"
+]
+]
+]
+},
+"share.js": {
+"before": "95ecc09dfe4534fe6c2f6b089d05eb05ad4a00e0885a559cb45153a872cd02ce",
+"after": "36d276c0c6da947a039596c263316eb6d7c662a2507ec651c0d7fbec2cd8c42d",
+"edits": [
+[
+64,
+65,
+[
+"    await again(() => DS.setDoc(INDEX, {[slot]: JSON.stringify({id: turn.id, t: Date.now(), f: info, ...turn.files.some(isPhoto) && white.checked ? {w: 1} : {}})}));\n",
+"    if (turn.files.some(isPhoto)) gone.push({id: turn.id, slot, w: white.checked});\n"
+]
+],
+[
+82,
+83,
+[
+"  // কাগজের পেছনের রং মোছা: আসল ছবিই যায়, সাথে শুধু w চিহ্ন; রং মোছা হয় কম্পিউটারে খোলার সময় (docscan.js), তাই আসলটা থেকেই যায়\n",
+"  const isPhoto = f => f.type.startsWith(\"image/\");\n",
+"  const white = make(\"input\", {type: \"checkbox\"}), whiteRow = make(\"label\", {className: \"white\", hidden: true}, white, \"ব্যাকগ্রাউন্ডের রং মুছে সাদা করুন\");\n",
+"  let gone = []; // এবার পাঠানো ছবির শেয়ার; পাঠানোর পরেও টিক বদলানো যায়\n",
+"  try { white.checked = localStorage.getItem(\"phone-white\") !== \"0\"; } catch (e) { white.checked = true; }\n",
+"  async function tellWhite(){\n",
+"    for (const one of gone) while (one.w !== white.checked) {\n",
+"      const want = white.checked, now = await again(readIndex), entry = now[one.slot] ? JSON.parse(now[one.slot]) : null;\n",
+"      if (entry?.id === one.id) { if (want) entry.w = 1; else delete entry.w; await again(() => DS.setDoc(INDEX, {[one.slot]: JSON.stringify(entry)})); }\n",
+"      one.w = want;\n",
+"    }\n",
+"  }\n",
+"  white.onchange = async () => {\n",
+"    try { localStorage.setItem(\"phone-white\", white.checked ? \"1\" : \"0\"); } catch (e) {}\n",
+"    if (sending || !gone.length) return; // পাঠানো চলতে থাকলে শেষে মেলানো হয়\n",
+"    white.disabled = true;\n",
+"    try { await tellWhite(); } catch (e) { white.checked = !white.checked; text.textContent = \"বদলানো গেল না: \" + problem(e); }\n",
+"    white.disabled = false;\n",
+"  };\n",
+"  box.append(make(\"h2\", {textContent: \"কম্পিউটারে পাঠানো\"}), text, whiteRow, bar, acts);\n"
+]
+],
+[
+88,
+89,
+[
+"    text.textContent = message; whiteRow.hidden = true; bar.hidden = !!buttons.length; acts.hidden = !buttons.length;\n"
+]
+],
+[
+96,
+97,
+[
+"    sending = true; gone = [];\n"
+]
+],
+[
+103,
+103,
+[
+"        whiteRow.hidden = !turn.files.some(isPhoto);\n"
+]
+],
+[
+106,
+106,
+[
+"      await tellWhite();\n"
+]
+],
+[
+107,
+108,
+[
+"      if (!gone.length) DS.phone.off(); // ছবি হলে বাক্স বন্ধ করা পর্যন্ত, টিক বদলানো যায় বলে\n"
+]
+],
+[
+109,
+109,
+[
+"      whiteRow.hidden = !gone.length;\n"
+]
+],
+[
+272,
+272,
+[
+"  const wished = new Map(), isWhite = item => wished.has(item.id) ? wished.get(item.id) : !!item.w; // এই পাতায় বদলানো টিক\n",
+"  let cleaner = null;\n",
+"  const cleanerReady = () => cleaner ||= window.DocScan ? Promise.resolve() : new Promise((ok, no) => document.head.append(make(\"script\", {src: \"docscan.js\", onload: ok, onerror: () => { cleaner = null; no(new Error(\"docscan.js\")); }})));\n",
+"  // রং মোছা না গেলে আসল ছবিই খোলে, আর তা বলা হয়\n",
+"  async function whitened(files){\n",
+"    const out = []; let missed = 0;\n",
+"    for (const [i, f] of files.entries()) {\n",
+"      if (!isPhoto(f)) { out.push(f); continue; }\n",
+"      draw(`ব্যাকগ্রাউন্ডের রং মোছা হচ্ছে… ${bn(i + 1)}/${bn(files.length)}`);\n",
+"      try { await cleanerReady(); out.push(await DocScan.clean(f)); } catch (e) { console.error(\"রং মোছা\", e); missed++; out.push(f); }\n",
+"    }\n",
+"    return {files: out, missed};\n",
+"  }\n"
+]
+],
+[
+277,
+278,
+[
+"      const sent = await fetchFiles(item, (done, count) => draw(`আনা হচ্ছে… ${bn(Math.round(100 * done / count))}%`)), before = docBytes;\n",
+"      const {files, missed} = isWhite(item) ? await whitened(sent) : {files: sent, missed: 0};\n"
+]
+],
+[
+281,
+281,
+[
+"      if (missed) say(`${bn(missed)}টি ছবির ব্যাকগ্রাউন্ডের রং মোছা যায়নি, আসল ছবিই খোলা হয়েছে।`);\n"
+]
+],
+[
+298,
+298,
+[
+"      if (item.f.some(f => (f.type || \"\").startsWith(\"image/\"))) {\n",
+"        const tick = make(\"input\", {type: \"checkbox\", checked: isWhite(item), disabled: busy, onchange: () => wished.set(item.id, tick.checked)});\n",
+"        row.children[1].append(make(\"label\", {className: \"white\", title: \"কাগজের রং ও ছায়া মুছে সাদা; টিক তুলে দিলে আসল ছবি খোলে\"}, tick, \"রং মুছে সাদা\"));\n",
+"      }\n"
+]
+],
+[
+317,
+318,
+[
+"      const index = await readIndex(), old = items.map(x => x.id + (x.u || \"\") + (x.w || \"\")).join();\n"
+]
+],
+[
+322,
+323,
+[
+"      if (items.map(x => x.id + (x.u || \"\") + (x.w ? \"w\" : \"\")).join() !== old || !seen) { seen = true; draw(); }\n"
+]
+],
+[
+333,
+333,
+[
+"    .white{display:flex;gap:10px;align-items:center;cursor:pointer}.white[hidden]{display:none}\n",
+"    .white input{flex:none;width:22px;height:22px;margin:0;accent-color:#0b6b4f}\n",
+"    #send .white{margin:0 18px 16px;padding:12px;border:1px solid #b9cfc5;border-radius:12px;font-size:19px;font-weight:600}\n",
+"    #inbox .white{display:inline-flex;min-height:34px;font-size:17px}\n"
+]
+]
+]
+}
+}
